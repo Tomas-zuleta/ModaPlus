@@ -105,6 +105,43 @@ class _CatalogViewState extends State<CatalogView> {
           final scale = MediaQuery.textScalerOf(context)
               .scale(1)
               .clamp(1.0, 1.6);
+
+          final categoryChips = <Widget>[];
+          for (final category in <String?>[null, ...categories]) {
+            categoryChips.add(
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(
+                    category ?? 'Todo',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  selected: _category == category,
+                  onSelected: (_) =>
+                      setState(() => _category = category),
+                  selectedColor: const Color(0xFF286446),
+                  labelStyle: const TextStyle(
+                    color: Color(0xFF1E293B),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  backgroundColor:
+                      _category == category
+                          ? const Color(0xFF286446)
+                          : Colors.white,
+                  side: BorderSide(
+                    color: _category == category
+                        ? const Color(0xFF286446)
+                        : const Color(0xFFB9C6CC),
+                  ),
+                ),
+              ),
+            );
+          }
+
           return AppRefresh(
             onRefresh: () async {
               setState(_refresh);
@@ -144,26 +181,9 @@ class _CatalogViewState extends State<CatalogView> {
                         const SizedBox(height: 16),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final category in <String?>[
-                                null,
-                                ...categories,
-                              ])
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    showCheckmark: false,
-                                    label: Text(category ?? 'Todo'),
-                                    selected: _category == category,
-                                    onSelected: (_) =>
-                                        setState(() => _category = category),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          child: Row(children: categoryChips),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         Row(
                           children: [
                             Expanded(
@@ -194,12 +214,13 @@ class _CatalogViewState extends State<CatalogView> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         if (list.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 40),
                             child: Text(
                               'No encontramos prendas con estos filtros. Prueba otra búsqueda.',
+                              textAlign: TextAlign.center,
                             ),
                           ),
                       ],
@@ -212,9 +233,9 @@ class _CatalogViewState extends State<CatalogView> {
                     itemCount: list.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
-                      crossAxisSpacing: 12,
+                      crossAxisSpacing: 14,
                       mainAxisSpacing: 16,
-                      mainAxisExtent: width * 1.25 + 145 * scale,
+                      mainAxisExtent: width * 1.3 + 150 * scale,
                     ),
                     itemBuilder: (_, i) => ProductTile(
                       key: ValueKey(list[i].id),

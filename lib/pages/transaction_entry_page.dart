@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/administrative_transactions.dart';
 import '../services/receipt_service.dart';
+import '../widgets/receipt_picker.dart';
+import '../utils/app_colors.dart';
+import '../utils/format.dart';
 
 /// Formularios de operaciones comerciales. Los RPC del servidor son la
 /// autoridad final sobre existencias, precios, permisos y estados.
@@ -601,49 +604,187 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
           ],
           const SizedBox(height: 24),
           Text('2. Elige los productos', style: Theme.of(context).textTheme.titleLarge),
-          const Text('Busca una prenda por su nombre, talla o color.'),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Text(
+            'Busca una prenda por su nombre, talla o color.',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+          ),
+          const SizedBox(height: 16),
           for (var i = 0; i < _lines.length; i++)
-            Card(key: ObjectKey(_lines[i]), child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.all(4),
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.checkroom_outlined)),
-                  title: Text(_lines[i].variant == null
-                    ? 'Toca para elegir una prenda'
-                    : _variantName(_variants.firstWhere((v) =>
-                      (v['id_variante'] as num).toInt() == _lines[i].variant))),
-                  subtitle: const Text('Ver prendas disponibles'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chooseVariant(i),
+            Card(
+              key: ObjectKey(_lines[i]),
+              margin: const EdgeInsets.only(bottom: 14),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Color(0xFFF1F5F9),
+                          child: Icon(
+                            Icons.checkroom_outlined,
+                            size: 20,
+                            color: Color(0xFF286446),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _lines[i].variant == null
+                                    ? 'Selecciona una prenda'
+                                    : _variantName(
+                                        _variants.firstWhere(
+                                          (v) =>
+                                              (v['id_variante'] as num)
+                                                  .toInt() ==
+                                              _lines[i].variant,
+                                        ),
+                                      ),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _lines[i].variant == null
+                                    ? 'Toca para elegir una prenda'
+                                    : 'Talla y color disponibles',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: Color(0xFF64748B),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Cantidad',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.mutedLabel,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextFormField(
+                                controller: _lines[i].quantity,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  hintText: '1',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                                onChanged: (_) => setState(() {}),
+                                validator: (v) {
+                                  final n = int.tryParse(v ?? '');
+                                  return n == null || n <= 0
+                                      ? 'Cantidad entera positiva'
+                                      : null;
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (!_return) Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Precio unitario',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.mutedLabel,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextFormField(
+                                controller: _lines[i].price,
+                                keyboardType: const TextInputType
+                                    .numberWithOptions(decimal: true),
+                                decoration: InputDecoration(
+                                  hintText: '0',
+                                  isDense: true,
+                                  labelText: _purchase
+                                      ? 'Costo unitario'
+                                      : 'Precio unitario',
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                                validator: _positive,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_lines.length > 1)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() {
+                            final line = _lines.removeAt(i);
+                            line.dispose();
+                          }),
+                          icon: const Icon(
+                            Icons.remove_circle_outline,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'Quitar línea',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                TextFormField(controller: _lines[i].quantity,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '¿Cuántas unidades?'),
-                  onChanged: (_) => setState(() {}),
-                  validator: (v) {
-                    final n = int.tryParse(v ?? '');
-                    return n == null || n <= 0 ? 'Cantidad entera positiva' : null;
-                  }),
-                if (!_return) TextFormField(controller: _lines[i].price,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText:
-                    _purchase ? 'Costo unitario' : 'Precio unitario'),
-                  validator: _positive,
-                  onChanged: (_) => setState(() {})),
-                if (_lines.length > 1) TextButton.icon(
-                  onPressed: () => setState(() {
-                    final line = _lines.removeAt(i);
-                    line.dispose();
-                  }),
-                  icon: const Icon(Icons.remove_circle_outline),
-                  label: const Text('Quitar línea')),
-              ]))),
-          OutlinedButton.icon(onPressed: () => setState(() => _lines.add(_Line())),
-            icon: const Icon(Icons.add), label: const Text('Agregar producto')),
+              ),
+            ),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _lines.add(_Line())),
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text('Agregar producto',
+                style: TextStyle(fontSize: 14)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              minimumSize: Size(double.infinity, 50),
+            ),
+          ),
           if (widget.module == 'ventas') TextFormField(controller: _discount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Descuento total'),

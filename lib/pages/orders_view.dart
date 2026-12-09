@@ -66,15 +66,6 @@ class _OrdersViewState extends State<OrdersView> {
     _ => value,
   };
 
-  Color _stateColor(String value) => switch (value) {
-    'PENDIENTE' => const Color(0xFFF59E0B),
-    'RECHAZADA' => const Color(0xFFEF4444),
-    'APROBADA' => const Color(0xFF10B981),
-    'COMPLETADA' => const Color(0xFF059669),
-    'ANULADA' => const Color(0xFF6B7280),
-    _ => const Color(0xFF6B7280),
-  };
-
   Color _stateBg(String value) => switch (value) {
     'PENDIENTE' => const Color(0xFFFBF3DB),
     'RECHAZADA' => const Color(0xFFFEE2E2),
@@ -171,6 +162,7 @@ class _OrdersViewState extends State<OrdersView> {
               key: ValueKey(_status),
               items: filtered,
               itemBuilder: (context, order) => Card(
+                margin: const EdgeInsets.only(bottom: 16),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () async {
@@ -194,58 +186,76 @@ class _OrdersViewState extends State<OrdersView> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.receipt_long_outlined,
-                              size: 22,
-                              color: Color(0xFF64748B),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.receipt_long_outlined,
+                                size: 20,
+                                color: Color(0xFF286446),
+                              ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                'Pedido #${order['id_venta']}',
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Pedido #${order['id_venta']}',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _clientLabel(order),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
+                                horizontal: 10,
+                                vertical: 5,
                               ),
                               decoration: BoxDecoration(
                                 color: _stateBg('${order['estado']}'),
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 _state('${order['estado']}'),
-                                style: TextStyle(
-                                  fontSize: 10,
+                                style: const TextStyle(
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: _stateColor('${order['estado']}'),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(_clientLabel(order)),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         Row(
                           children: [
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  const Text(
                                     'Total',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textMuted,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedLabel,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     formatCop(
                                       (num.tryParse(
@@ -254,34 +264,46 @@ class _OrdersViewState extends State<OrdersView> {
                                           .round(),
                                     ),
                                     style: const TextStyle(
-                                      fontSize: 16,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  DateTime.tryParse(
-                                            '${order['fecha_venta']}') == null
-                                      ? '-'
-                                      : formatDate(
-                                          DateTime.parse(
-                                              '${order['fecha_venta']}'),
-                                        ),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textMuted,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  const Text(
+                                    'Fecha',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedLabel,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    DateTime.tryParse(
+                                                '${order['fecha_venta']}') ==
+                                            null
+                                        ? '-'
+                                        : formatDate(
+                                            DateTime.parse(
+                                                '${order['fecha_venta']}'),
+                                          ),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         OrderPickupNotice(status: '${order['estado']}'),
                         if (order['estado'] == 'RECHAZADA')
                           const Padding(

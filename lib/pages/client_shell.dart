@@ -42,22 +42,19 @@ class _ClientShellState extends State<ClientShell> {
     final store = AppStore.instance;
     return ListenableBuilder(listenable: store, builder: (context, _) => SansScope(
       child: Scaffold(
-        backgroundColor: AppColors.clientBg,
+        backgroundColor: AppColors.dashboardBg,
         appBar: AppTopBar(
           cartCount: store.cartCount,
-          clientStyle: true,
           onCartTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const CartPage())),
         ),
         drawer: AppDrawer(
           name: store.session?.name ?? 'Cliente',
           role: UserRole.client,
-          clientStyle: true,
         ),
         bottomNavigationBar: AppBottomNav(
           items: _items,
           currentIndex: _index,
-          clientStyle: true,
           onTap: (i) => setState(() {
             if (i == 1) _category = null;
             _index = i;

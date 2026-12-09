@@ -10,9 +10,7 @@ import 'services/backend_config.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'data/app_store.dart';
 import 'services/app_preferences.dart';
-import 'models/user_role.dart';
 import 'utils/app_theme.dart';
 
 Future<void> main() async {
@@ -43,38 +41,32 @@ class ModaPlusApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        AppPreferences.instance,
-        AppStore.instance,
-      ]),
-      builder: (context, _) {
-        final isClient = AppStore.instance.session?.role == UserRole.client;
-        return MaterialApp(
-          title: 'Moda Plus',
-          navigatorKey: appNavigatorKey,
-          debugShowCheckedModeBanner: false,
-          themeMode: ThemeMode.light,
-          theme: isClient ? clientTheme() : modaPlusTheme(),
-          builder: (context, child) {
-            final reduceMotion = !AppPreferences.instance.animations;
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: const SystemUiOverlayStyle(
-                statusBarColor: Colors.white,
-                statusBarIconBrightness: Brightness.dark,
-                statusBarBrightness: Brightness.light,
-                systemNavigationBarColor: Colors.white,
-                systemNavigationBarIconBrightness: Brightness.dark,
-              ),
-              child: MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(disableAnimations: reduceMotion),
-                child: child ?? const SizedBox.shrink(),
-              ),
-            );
-          },
-          home: const AuthGate(),
-        );
-      },
+      listenable: AppPreferences.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'Moda Plus',
+        navigatorKey: appNavigatorKey,
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.light,
+        theme: modaPlusTheme(),
+        builder: (context, child) {
+          final reduceMotion = !AppPreferences.instance.animations;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.white,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
+              systemNavigationBarColor: Colors.white,
+              systemNavigationBarIconBrightness: Brightness.dark,
+            ),
+            child: MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: reduceMotion),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          );
+        },
+        home: const AuthGate(),
+      ),
     );
   }
 }

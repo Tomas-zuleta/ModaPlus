@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../services/supabase_data_service.dart';
 import '../services/admin_permissions.dart';
-import '../utils/app_colors.dart';
 import 'payment_submission_page.dart';
 import '../widgets/app_refresh.dart';
 import '../widgets/order_pickup_notice.dart';
@@ -456,7 +455,7 @@ class _SaleReviewPageState extends State<SaleReviewPage> {
                                 children: [
                                   const Icon(
                                     Icons.warning_amber_rounded,
-                                    color: AppColors.clientError,
+                                    color: Color(0xFFB91C1C),
                                     size: 24,
                                   ),
                                   const SizedBox(width: 10),
@@ -466,7 +465,7 @@ class _SaleReviewPageState extends State<SaleReviewPage> {
                                       style: const TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.clientTextDark,
+                                        color: Color(0xFF1E293B),
                                       ),
                                     ),
                                   ),
@@ -478,7 +477,7 @@ class _SaleReviewPageState extends State<SaleReviewPage> {
                                 'Pide al administrador que te asigne el rol correspondiente.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: AppColors.clientTextMuted,
+                                  color: Color(0xFF64748B),
                                   height: 1.4,
                                 ),
                               ),
