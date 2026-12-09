@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_session_controller.dart';
 import '../models/user_role.dart';
+import '../utils/app_colors.dart';
 import '../pages/orders_view.dart';
 import '../pages/client_plans_page.dart';
 import '../pages/profile_view.dart';
@@ -14,11 +15,13 @@ class AppDrawer extends StatelessWidget {
   final String name;
   final UserRole role;
   final ValueChanged<int>? onNavigate;
+  final bool clientStyle;
   const AppDrawer({
     super.key,
     required this.name,
     required this.role,
     this.onNavigate,
+    this.clientStyle = false,
   });
   @override
   Widget build(BuildContext context) {
@@ -71,8 +74,20 @@ class AppDrawer extends StatelessWidget {
             page: const SettingsPage(),
           ),
         ];
+    final ink = clientStyle
+        ? AppColors.clientTextDark
+        : AppColors.textDark;
+    final muted = clientStyle
+        ? AppColors.clientTextMuted
+        : const Color(0xFF64748B);
+    final primary = clientStyle
+        ? AppColors.clientPrimaryDark
+        : const Color(0xFF286446);
+    final bg = clientStyle
+        ? AppColors.clientBg
+        : Colors.white;
     return Drawer(
-      backgroundColor: Colors.white,
+      backgroundColor: bg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,9 +101,9 @@ class AppDrawer extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Hola,',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 14, color: muted),
                   ),
                   const SizedBox(height: 4),
                   Text(name, style: Theme.of(context).textTheme.titleLarge),
@@ -106,11 +121,11 @@ class AppDrawer extends StatelessWidget {
                         horizontal: 24,
                         vertical: 8,
                       ),
-                      leading: Icon(item.icon, color: const Color(0xFF286446)),
-                      title: Text(item.title),
+                      leading: Icon(item.icon, color: primary),
+                      title: Text(item.title, style: TextStyle(color: ink)),
                       subtitle: Text(
                         item.subtitle,
-                        style: const TextStyle(fontSize: 12),
+                        style: TextStyle(fontSize: 12, color: muted),
                       ),
                       onTap: () {
                         final navigator = Navigator.of(context);
@@ -126,7 +141,11 @@ class AppDrawer extends StatelessWidget {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: TextButton.icon(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: primary,
+                  side: BorderSide(color: primary),
+                ),
                 onPressed: () async {
                   try {
                     await AuthSessionController.instance.signOut();
@@ -139,7 +158,7 @@ class AppDrawer extends StatelessWidget {
                           ),
                         ),
                       );
-                      }
+                    }
                   }
                 },
                 icon: const Icon(Icons.logout_rounded, size: 20),

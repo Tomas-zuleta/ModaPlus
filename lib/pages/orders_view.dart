@@ -4,6 +4,7 @@ import '../widgets/paginated_records.dart';
 
 import '../services/supabase_data_service.dart';
 import '../utils/format.dart';
+import '../utils/app_colors.dart';
 import 'sale_review_page.dart';
 import '../widgets/app_refresh.dart';
 import '../widgets/order_pickup_notice.dart';
@@ -64,6 +65,25 @@ class _OrdersViewState extends State<OrdersView> {
     'ANULADA' => 'Anulado',
     _ => value,
   };
+
+  Color _stateColor(String value) => switch (value) {
+    'PENDIENTE' => const Color(0xFFF59E0B),
+    'RECHAZADA' => const Color(0xFFEF4444),
+    'APROBADA' => const Color(0xFF10B981),
+    'COMPLETADA' => const Color(0xFF059669),
+    'ANULADA' => const Color(0xFF6B7280),
+    _ => const Color(0xFF6B7280),
+  };
+
+  Color _stateBg(String value) => switch (value) {
+    'PENDIENTE' => const Color(0xFFFBF3DB),
+    'RECHAZADA' => const Color(0xFFFEE2E2),
+    'APROBADA' => const Color(0xFFD1FAE5),
+    'COMPLETADA' => const Color(0xFFCCFBF1),
+    'ANULADA' => const Color(0xFFF3F4F6),
+    _ => const Color(0xFFF3F4F6),
+  };
+
   @override
   Widget build(
     BuildContext context,
@@ -175,9 +195,9 @@ class _OrdersViewState extends State<OrdersView> {
                         Row(
                           children: [
                             const Icon(
-                              Icons.shopping_bag_outlined,
+                              Icons.receipt_long_outlined,
                               size: 22,
-                              color: Color(0xFF286446),
+                              color: Color(0xFF64748B),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -185,58 +205,83 @@ class _OrdersViewState extends State<OrdersView> {
                                 'Pedido #${order['id_venta']}',
                                 style: const TextStyle(
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: Color(0xFF64748B),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _stateBg('${order['estado']}'),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                _state('${order['estado']}'),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: _stateColor('${order['estado']}'),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
                         Text(_clientLabel(order)),
                         const SizedBox(height: 16),
-                        Text(
-                          formatCop(
-                            (num.tryParse('${order['total_venta']}') ?? 0)
-                                .round(),
-                          ),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          DateTime.tryParse('${order['fecha_venta']}') == null
-                              ? ''
-                              : formatDate(
-                                  DateTime.parse('${order['fecha_venta']}'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Total',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    formatCop(
+                                      (num.tryParse(
+                                                '${order['total_venta']}') ??
+                                          0)
+                                          .round(),
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  DateTime.tryParse(
+                                            '${order['fecha_venta']}') == null
+                                      ? '-'
+                                      : formatDate(
+                                          DateTime.parse(
+                                              '${order['fecha_venta']}'),
+                                        ),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
-                          style: Theme.of(context).textTheme.bodySmall,
+                              ],
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: order['estado'] == 'RECHAZADA'
-                                ? const Color(0xFFFFF0E8)
-                                : const Color(0xFFEDF3F0),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            _state('${order['estado']}'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: order['estado'] == 'RECHAZADA'
-                                  ? const Color(0xFF9A3412)
-                                  : const Color(0xFF286446),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                         OrderPickupNotice(status: '${order['estado']}'),
                         if (order['estado'] == 'RECHAZADA')
                           const Padding(
@@ -244,7 +289,7 @@ class _OrdersViewState extends State<OrdersView> {
                             child: Text(
                               'Abre el pedido para revisar el motivo y subir un nuevo comprobante.',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 color: Color(0xFF526174),
                               ),
                             ),

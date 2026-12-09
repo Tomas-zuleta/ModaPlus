@@ -8,8 +8,24 @@ class SupabaseDataService {
   SupabaseClient get _db => Supabase.instance.client;
 
   Future<void> changeSaleStatus(int id, String target) async {
-    await AdminPermissions.instance.require('ventas', 'edit');
-    if (target == 'ANULADA') await AdminPermissions.instance.require('ventas', 'annul');
+    try {
+      await AdminPermissions.instance.require('ventas', 'edit');
+    } on StateError catch (_) {
+      throw StateError(
+        'No tienes permiso para editar ventas. '
+        'Pide al administrador que te asigne el rol con permiso "ventas:editar".',
+      );
+    }
+    if (target == 'ANULADA') {
+      try {
+        await AdminPermissions.instance.require('ventas', 'annul');
+      } on StateError catch (_) {
+        throw StateError(
+          'No tienes permiso para anular ventas. '
+          'Pide al administrador que te asigne el permiso "ventas:anular".',
+        );
+      }
+    }
     final sale = await _db.from('ventas').select('*').eq('id_venta', id).single();
     const transitions = {
       'PENDIENTE': ['APROBADA', 'ANULADA'],

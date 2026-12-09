@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/supabase_data_service.dart';
 import '../services/admin_permissions.dart';
+import '../utils/app_colors.dart';
 import 'payment_submission_page.dart';
 import '../widgets/app_refresh.dart';
 import '../widgets/order_pickup_notice.dart';
@@ -441,38 +442,82 @@ class _SaleReviewPageState extends State<SaleReviewPage> {
                   ),
                 FutureBuilder<bool>(
                   future: _canEdit,
-                  builder: (context, permission) => permission.data == true
-                      ? Column(
-                          children: [
-                            if (sale['estado'] == 'PENDIENTE')
-                              FilledButton.icon(
-                                onPressed: _changingStatus
-                                    ? null
-                                    : () => _changeStatus('APROBADA'),
-                                icon: const Icon(Icons.check_circle_outline),
-                                label: const Text('Aprobar pago'),
+                  builder: (context, permission) {
+                    final hasEdit = permission.data == true;
+                    if (!hasEdit) {
+                      return Card(
+                        color: const Color(0xFFFDECEA),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.warning_amber_rounded,
+                                    color: AppColors.clientError,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Sin permiso para editar esta venta',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.clientTextDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            if (sale['estado'] == 'APROBADA')
-                              FilledButton.icon(
-                                onPressed: _changingStatus
-                                    ? null
-                                    : () => _changeStatus('COMPLETADA'),
-                                icon: const Icon(Icons.shopping_bag_outlined),
-                                label: const Text('Marcar como completado'),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Tu cuenta no tiene el permiso "ventas:editar". '
+                                'Pide al administrador que te asigne el rol correspondiente.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.clientTextMuted,
+                                  height: 1.4,
+                                ),
                               ),
-                            if ([
-                              'PENDIENTE',
-                              'APROBADA',
-                            ].contains(sale['estado']))
-                              OutlinedButton(
-                                onPressed: _changingStatus
-                                    ? null
-                                    : () => _changeStatus('ANULADA'),
-                                child: const Text('Anular pedido'),
-                              ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: [
+                        if (sale['estado'] == 'PENDIENTE')
+                          FilledButton.icon(
+                            onPressed: _changingStatus
+                                ? null
+                                : () => _changeStatus('APROBADA'),
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Aprobar pago'),
+                          ),
+                        if (sale['estado'] == 'APROBADA')
+                          FilledButton.icon(
+                            onPressed: _changingStatus
+                                ? null
+                                : () => _changeStatus('COMPLETADA'),
+                            icon: const Icon(Icons.shopping_bag_outlined),
+                            label: const Text('Marcar como completado'),
+                          ),
+                        if ([
+                          'PENDIENTE',
+                          'APROBADA',
+                        ].contains(sale['estado']))
+                          OutlinedButton(
+                            onPressed: _changingStatus
+                                ? null
+                                : () => _changeStatus('ANULADA'),
+                            child: const Text('Anular pedido'),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ],
