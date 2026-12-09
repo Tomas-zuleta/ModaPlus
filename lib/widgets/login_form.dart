@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../utils/animations.dart';
 import '../utils/app_colors.dart';
 import '../utils/validators.dart';
 import 'auth_card.dart';
@@ -37,6 +36,7 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   void _submit() {
+    if (widget.isLoading) return;
     if (_formKey.currentState!.validate()) {
       widget.onSubmit(_emailCtrl.text.trim(), _passCtrl.text);
     }
@@ -45,54 +45,62 @@ class _LoginFormState extends State<LoginForm> {
   @override
   Widget build(BuildContext context) {
     return AuthCard(
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AuthHeader(
-              title: 'Iniciar Sesión',
-              subtitle: 'Accede a tu cuenta para continuar.',
-            ).stagger(0),
-            AuthTextField(
-              label: 'Correo electrónico',
-              hint: 'tu@email.com',
-              controller: _emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              validator: Validators.required('Ingresa tu correo'),
-            ).stagger(1),
-            const SizedBox(height: 20),
-            AuthTextField(
-              label: 'Contraseña',
-              hint: '••••••••',
-              controller: _passCtrl,
-              isPassword: true,
-              textInputAction: TextInputAction.done,
-              validator: Validators.required('Ingresa tu contraseña'),
-            ).stagger(2),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: widget.onForgot,
-                child: const Text(
-                  '¿Olvidé mi contraseña?',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                    color: AppColors.textDark,
+      child: AutofillGroup(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AuthHeader(
+                title: 'Iniciar Sesión',
+                subtitle: 'Accede a tu cuenta para continuar.',
+              ),
+              AuthTextField(
+                label: 'Correo electrónico',
+                hint: 'tu@email.com',
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                validator: Validators.email,
+                autofillHints: const [
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+              ),
+              const SizedBox(height: 20),
+              AuthTextField(
+                label: 'Contraseña',
+                hint: '••••••••',
+                controller: _passCtrl,
+                isPassword: true,
+                textInputAction: TextInputAction.done,
+                validator: Validators.required('Ingresa tu contraseña'),
+                autofillHints: const [AutofillHints.password],
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: widget.isLoading ? null : widget.onForgot,
+                  child: const Text(
+                    '¿Olvidé mi contraseña?',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                      color: AppColors.textDark,
+                    ),
                   ),
                 ),
               ),
-            ).stagger(3),
-            const SizedBox(height: 22),
-            PrimaryButton(
-              text: 'Ingresar',
-              isLoading: widget.isLoading,
-              onPressed: _submit,
-            ).stagger(4),
-          ],
+              const SizedBox(height: 22),
+              PrimaryButton(
+                text: 'Ingresar',
+                isLoading: widget.isLoading,
+                onPressed: _submit,
+              ),
+            ],
+          ),
         ),
       ),
     );

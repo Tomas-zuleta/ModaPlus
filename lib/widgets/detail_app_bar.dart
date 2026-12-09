@@ -17,14 +17,13 @@ class DetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       toolbarHeight: 60,
-      centerTitle: true,
+      centerTitle: false,
       iconTheme: const IconThemeData(color: AppColors.textDark),
       title: Text(
         title,
         style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 3,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: AppColors.textDark,
         ),
       ),

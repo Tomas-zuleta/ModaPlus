@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_role.dart';
+import 'backend_config.dart';
 
 class AuthException implements Exception {
   final String message;
@@ -22,22 +23,26 @@ class AuthAccount {
   final String name;
   final String email;
   final UserRole role;
-  const AuthAccount(this.name, this.email, this.role);
+  final String phone, address;
+  const AuthAccount(this.name, this.email, this.role,
+      {this.phone = '', this.address = ''});
 }
 
 /// Usa el mismo Supabase Auth y las políticas RLS de la aplicación web.
 /// Nunca acepta el rol del cliente ni emplea claves service_role.
 class SupabaseAuthService {
-  SupabaseAuthService._();
-  static final instance = SupabaseAuthService._();
+  SupabaseAuthService({this._client});
+  static final instance = SupabaseAuthService();
+  final SupabaseClient? _client;
 
-  SupabaseClient get _db => Supabase.instance.client;
+  SupabaseClient get _db => _client ?? Supabase.instance.client;
 
   Future<bool> register(String email, String password,
       CustomerRegistration customer) async {
     try {
       final response = await _db.auth.signUp(
         email: email.trim().toLowerCase(), password: password,
+        emailRedirectTo: BackendConfig.authRedirect,
         data: {'customer': customer.toJson()});
       if (response.user == null) throw const AuthException('No se pudo crear la cuenta.');
       if (response.session != null) {
@@ -170,12 +175,61 @@ class SupabaseAuthService {
     final name = '${client['nombres'] ?? ''} ${client['apellidos'] ?? ''}'.trim();
     return AuthAccount(name.isEmpty ? 'Cliente' : name,
       (client['correo'] ?? user.email ?? '').toString(),
-      admin ? UserRole.admin : UserRole.client);
+      admin ? UserRole.admin : UserRole.client,
+      phone: (client['telefono'] ?? '').toString(),
+      address: (client['direccion'] ?? '').toString());
+  }
+
+  Future<AuthAccount> restoreAccount() async {
+    try {
+      return await currentAccount();
+    } on AuthException {
+      await _activateFromMetadata();
+      return await currentAccount();
+    }
+  }
+
+  /// Actualiza únicamente el contacto del cliente vinculado a la sesión.
+  /// Nombres, documento, roles y correo de acceso no se modifican aquí.
+  Future<AuthAccount> updateProfile({required String phone,
+      required String address}) async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw const AuthException('Inicia sesión para continuar.');
+    try {
+      final row = await _db.from('usuarios').select('id_cliente,estado')
+          .eq('auth_user_id', user.id).single();
+      if (row['estado'] != 'ACTIVO' || row['id_cliente'] == null) {
+        throw const AuthException('Tu perfil no está activo.');
+      }
+      await _db.from('clientes').update({
+        'telefono': phone.trim(),
+        'direccion': address.trim().isEmpty ? null : address.trim(),
+      }).eq('id_cliente', row['id_cliente']).select('id_cliente').single();
+      return await currentAccount();
+    } on PostgrestException {
+      throw const AuthException('No se pudieron guardar los datos de contacto.');
+    }
+  }
+
+  Future<void> updatePassword(String password) async {
+    if (_db.auth.currentSession == null) {
+      throw const AuthException('El enlace venció. Solicita uno nuevo.');
+    }
+    try {
+      await _db.auth.updateUser(UserAttributes(password: password));
+    } on AuthApiException catch (e) {
+      throw AuthException(switch (e.code) {
+        'same_password' => 'Elige una contraseña diferente de la anterior.',
+        'weak_password' => 'La contraseña no cumple los requisitos de seguridad.',
+        _ => 'No se pudo cambiar la contraseña. Solicita un nuevo enlace si venció.',
+      });
+    }
   }
 
   Future<void> resetPassword(String email) async {
     try {
-      await _db.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      await _db.auth.resetPasswordForEmail(email.trim().toLowerCase(),
+          redirectTo: BackendConfig.authRedirect);
     } on AuthException catch (_) {
       rethrow;
     } on AuthApiException {

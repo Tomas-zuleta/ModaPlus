@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../pages/legal_draft_page.dart';
 
-import '../utils/animations.dart';
+import '../pages/legal_draft_page.dart';
 import '../services/supabase_auth_service.dart';
 import '../utils/validators.dart';
 import 'auth_card.dart';
@@ -11,163 +10,212 @@ import 'primary_button.dart';
 
 class RegisterForm extends StatefulWidget {
   final bool isLoading;
-  final void Function(CustomerRegistration customer, String email, String password) onSubmit;
-
+  final void Function(
+    CustomerRegistration customer,
+    String email,
+    String password,
+  )
+  onSubmit;
   const RegisterForm({
     super.key,
     required this.isLoading,
     required this.onSubmit,
   });
-
   @override
   State<RegisterForm> createState() => _RegisterFormState();
 }
 
 class _RegisterFormState extends State<RegisterForm> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _surnameCtrl = TextEditingController();
-  final _documentCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
-  final _addressCtrl = TextEditingController();
-  String _documentType = 'CC';
-  bool _acceptedDraft = false;
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
-
+  final _form = GlobalKey<FormState>();
+  final _document = TextEditingController(),
+      _name = TextEditingController(),
+      _surname = TextEditingController(),
+      _phone = TextEditingController(),
+      _email = TextEditingController(),
+      _address = TextEditingController(),
+      _password = TextEditingController(),
+      _confirmation = TextEditingController();
+  String? _documentType;
+  bool _accepted = false;
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _surnameCtrl.dispose();
-    _documentCtrl.dispose();
-    _phoneCtrl.dispose();
-    _addressCtrl.dispose();
-    _emailCtrl.dispose();
-    _passCtrl.dispose();
-    _confirmCtrl.dispose();
+    for (final c in [
+      _document,
+      _name,
+      _surname,
+      _phone,
+      _email,
+      _address,
+      _password,
+      _confirmation,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   void _submit() {
-    if (!_acceptedDraft) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
-        Text('Lee y acepta los términos antes de continuar.')));
+    if (widget.isLoading || !_form.currentState!.validate()) return;
+    if (!_accepted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lee y acepta las condiciones para continuar.'),
+        ),
+      );
       return;
     }
-    if (_formKey.currentState!.validate()) {
-      widget.onSubmit(
-        CustomerRegistration(
-          tipoDocumento: _documentType,
-          identificacion: _documentCtrl.text.trim(),
-          nombres: _nameCtrl.text.trim(),
-          apellidos: _surnameCtrl.text.trim(),
-          telefono: _phoneCtrl.text.trim(),
-          direccion: _addressCtrl.text.trim(),
-        ),
-        _emailCtrl.text.trim(),
-        _passCtrl.text,
-      );
-    }
+    widget.onSubmit(
+      CustomerRegistration(
+        tipoDocumento: _documentType!,
+        identificacion: _document.text.trim(),
+        nombres: _name.text.trim(),
+        apellidos: _surname.text.trim(),
+        telefono: _phone.text.trim(),
+        direccion: _address.text.trim(),
+      ),
+      _email.text.trim(),
+      _password.text,
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AuthCard(
+  Widget build(BuildContext context) => AuthCard(
+    child: AutofillGroup(
       child: Form(
-        key: _formKey,
+        key: _form,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const AuthHeader(
-              title: 'Crear Cuenta',
-              subtitle: 'Regístrate para comenzar a comprar.',
-            ).stagger(0),
-            AuthTextField(
-              label: 'Nombres',
-              hint: 'Tus nombres',
-              controller: _nameCtrl,
-              validator: Validators.name,
-            ).stagger(1),
-            const SizedBox(height: 20),
-            AuthTextField(label: 'Apellidos', hint: 'Tus apellidos',
-              controller: _surnameCtrl, validator: Validators.name).stagger(1),
-            const SizedBox(height: 20),
+              title: 'Crear cuenta',
+              subtitle: 'Completa tus datos para empezar.',
+            ),
+            const Text(
+              'Tipo de documento',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 9),
             DropdownButtonFormField<String>(
-              value: _documentType,
-              decoration: const InputDecoration(labelText: 'Tipo de documento',
-                border: OutlineInputBorder()),
+              initialValue: _documentType,
+              isExpanded: true,
+              hint: const Text('Seleccionar'),
               items: const [
-                DropdownMenuItem(value: 'CC', child: Text('Cédula de ciudadanía')),
-                DropdownMenuItem(value: 'CE', child: Text('Cédula de extranjería')),
-                DropdownMenuItem(value: 'TI', child: Text('Tarjeta de identidad')),
+                DropdownMenuItem(
+                  value: 'CC',
+                  child: Text('Cédula de ciudadanía'),
+                ),
+                DropdownMenuItem(
+                  value: 'CE',
+                  child: Text('Cédula de extranjería'),
+                ),
                 DropdownMenuItem(value: 'PASAPORTE', child: Text('Pasaporte')),
               ],
-              onChanged: (v) => setState(() => _documentType = v ?? 'CC'),
+              validator: (v) =>
+                  v == null ? 'Selecciona tu tipo de documento' : null,
+              onChanged: widget.isLoading
+                  ? null
+                  : (v) => setState(() => _documentType = v),
             ),
-            const SizedBox(height: 20),
-            AuthTextField(label: 'Identificación', hint: 'Número de documento',
-              controller: _documentCtrl,
-              validator: (v) => (v == null || v.trim().length < 5)
-                ? 'Ingresa un documento válido' : null).stagger(2),
-            const SizedBox(height: 20),
-            AuthTextField(label: 'Teléfono', hint: 'Número de contacto',
-              controller: _phoneCtrl, keyboardType: TextInputType.phone,
-              validator: (v) => (v == null || v.trim().length < 7)
-                ? 'Ingresa un teléfono válido' : null).stagger(2),
-            const SizedBox(height: 20),
-            AuthTextField(label: 'Dirección (opcional)', hint: 'Tu dirección',
-              controller: _addressCtrl).stagger(2),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
+            AuthTextField(
+              label: 'Número de documento',
+              hint: 'Ej. 1000123456',
+              controller: _document,
+              validator: (v) => (v ?? '').trim().length < 5
+                  ? 'Ingresa un documento válido'
+                  : null,
+            ),
+            const SizedBox(height: 18),
+            AuthTextField(
+              label: 'Nombre',
+              controller: _name,
+              validator: Validators.name,
+              autofillHints: const [AutofillHints.givenName],
+            ),
+            const SizedBox(height: 18),
+            AuthTextField(
+              label: 'Apellido',
+              controller: _surname,
+              validator: Validators.required('Ingresa tu apellido'),
+              autofillHints: const [AutofillHints.familyName],
+            ),
+            const SizedBox(height: 18),
+            AuthTextField(
+              label: 'Teléfono',
+              hint: '300 123 4567',
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              validator: (v) =>
+                  RegExp(r'^\+?[0-9\s]{7,15}$').hasMatch((v ?? '').trim())
+                  ? null
+                  : 'Ingresa un teléfono válido',
+              autofillHints: const [AutofillHints.telephoneNumber],
+            ),
+            const SizedBox(height: 18),
             AuthTextField(
               label: 'Correo electrónico',
-              hint: 'tu@email.com',
-              controller: _emailCtrl,
+              hint: 'tu@correo.com',
+              controller: _email,
               keyboardType: TextInputType.emailAddress,
               validator: Validators.email,
-            ).stagger(2),
-            const SizedBox(height: 20),
+              autofillHints: const [AutofillHints.email],
+            ),
+            const SizedBox(height: 18),
+            AuthTextField(
+              label: 'Dirección',
+              hint: 'Calle, número y ciudad',
+              controller: _address,
+              validator: Validators.required('Ingresa tu dirección'),
+              autofillHints: const [AutofillHints.streetAddressLine1],
+            ),
+            const SizedBox(height: 18),
             AuthTextField(
               label: 'Contraseña',
-              hint: '••••••••',
-              controller: _passCtrl,
+              hint: 'Mínimo 8 caracteres',
+              controller: _password,
               isPassword: true,
               validator: Validators.password,
-            ).stagger(3),
-            const SizedBox(height: 20),
+              autofillHints: const [AutofillHints.newPassword],
+            ),
+            const SizedBox(height: 18),
             AuthTextField(
               label: 'Confirmar contraseña',
-              hint: '••••••••',
-              controller: _confirmCtrl,
+              controller: _confirmation,
               isPassword: true,
+              validator: Validators.confirmPassword(() => _password.text),
               textInputAction: TextInputAction.done,
-              validator: Validators.confirmPassword(() => _passCtrl.text),
-            ).stagger(4),
+              onFieldSubmitted: (_) => _submit(),
+            ),
             const SizedBox(height: 12),
             TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const LegalDraftPage())),
-              icon: const Icon(Icons.description_outlined, size: 17),
-              label: const Text('Leer términos y condiciones (demo)'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LegalDraftPage()),
+              ),
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: const Text('Leer términos y condiciones'),
             ),
             CheckboxListTile(
-              value: _acceptedDraft,
-              onChanged: widget.isLoading ? null :
-                (v) => setState(() => _acceptedDraft = v ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('He leído el documento de demostración'),
-              subtitle: const Text('La versión legal definitiva y el registro de consentimiento están pendientes.'),
               contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _accepted,
+              onChanged: widget.isLoading
+                  ? null
+                  : (v) => setState(() => _accepted = v ?? false),
+              title: const Text(
+                'He leído y acepto las condiciones',
+                style: TextStyle(fontSize: 14),
+              ),
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              text: 'Registrarme',
+              text: 'Crear mi cuenta',
               isLoading: widget.isLoading,
               onPressed: _submit,
-            ).stagger(5),
+            ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

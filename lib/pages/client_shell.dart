@@ -10,7 +10,7 @@ import 'cart_page.dart';
 import 'catalog_view.dart';
 import 'explore_view.dart';
 import 'profile_view.dart';
-import 'favorites_view.dart';
+import 'orders_view.dart';
 
 class ClientShell extends StatefulWidget {
   const ClientShell({super.key});
@@ -24,7 +24,7 @@ class _ClientShellState extends State<ClientShell> {
   static const _items = [
     NavItemData(Icons.explore_outlined, Icons.explore, 'EXPLORAR'),
     NavItemData(Icons.grid_view_outlined, Icons.grid_view, 'CATÁLOGO'),
-    NavItemData(Icons.favorite_border, Icons.favorite, 'FAVORITOS'),
+    NavItemData(Icons.receipt_long_outlined, Icons.receipt_long, 'PEDIDOS'),
     NavItemData(Icons.person_outline, Icons.person, 'PERFIL'),
   ];
   void _openCategory(String? category) => setState(() {
@@ -34,7 +34,7 @@ class _ClientShellState extends State<ClientShell> {
   Widget _page() => switch (_index) {
     0 => ExploreView(onOpenCategory: _openCategory),
     1 => CatalogView(key: ValueKey('catalog-$_category'), initialCategory: _category),
-    2 => const FavoritesView(),
+    2 => const OrdersView(onlyMine: true),
     _ => const ProfileView(),
   };
   @override

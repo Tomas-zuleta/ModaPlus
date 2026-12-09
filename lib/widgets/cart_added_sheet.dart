@@ -1,75 +1,154 @@
 import 'package:flutter/material.dart';
+
 import '../data/app_store.dart';
 import '../models/product.dart';
-import '../utils/app_colors.dart';
 import '../utils/format.dart';
 import 'primary_button.dart';
 import 'product_image.dart';
 import '../pages/cart_page.dart';
 
-/// Confirmación de carrito con resumen y acciones claras.
-Future<void> showCartAddedSheet(BuildContext context, Product product, int quantity) {
-  return showModalBottomSheet<bool>(
+Future<void> showCartAddedSheet(
+  BuildContext context,
+  Product product,
+  int quantity,
+) async {
+  final open = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Container(
-      decoration: const BoxDecoration(color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      padding: const EdgeInsets.fromLTRB(22, 15, 22, 24),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Center(child: Container(width: 45, height: 5, decoration: BoxDecoration(
-          color: AppColors.panelBorder, borderRadius: BorderRadius.circular(8)))),
-        const SizedBox(height: 22),
-        Row(children: [
-          Container(padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: AppColors.acid.withValues(alpha: .25),
-              borderRadius: BorderRadius.circular(13)),
-            child: const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 26)),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('¡AGREGADO AL CARRITO!', style: TextStyle(
-            fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.textDark))),
-          IconButton(onPressed: () => Navigator.pop(sheetContext),
-            icon: const Icon(Icons.close_rounded)),
-        ]),
-        const SizedBox(height: 22),
-        Row(children: [
-          ClipRRect(borderRadius: BorderRadius.circular(14),
-            child: SizedBox(width: 92, height: 112, child: ProductImage(product: product))),
-          const SizedBox(width: 15),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 7),
-            Text('Cantidad: $quantity', style: const TextStyle(color: AppColors.slate)),
-            const SizedBox(height: 7),
-            Text(formatCop(product.price * quantity),
-              style: const TextStyle(fontSize: 18, color: AppColors.primary, fontWeight: FontWeight.w800)),
-          ])),
-        ]),
-        const SizedBox(height: 23),
-        Container(padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(15)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('TOTAL EN TU CARRITO', style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .6)),
-            Text(formatCop(AppStore.instance.cartTotal), style: const TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
-          ])),
-        const SizedBox(height: 16),
-        PrimaryButton(text: 'Ver carrito', onPressed: () => Navigator.pop(sheetContext, true)),
-        const SizedBox(height: 8),
-        Center(child: TextButton(onPressed: () => Navigator.pop(sheetContext),
-          child: const Text('SEGUIR COMPRANDO', style: TextStyle(
-            decoration: TextDecoration.underline, color: AppColors.textDark,
-            fontWeight: FontWeight.w800, letterSpacing: 1)))),
-      ]),
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-  ).then((result) {
-    if (result == true && context.mounted) {
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const CartPage()));
-    }
-  });
+    builder: (sheetContext) => SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE3F0E8),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF286446),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Una buena elección.',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.5,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Cerrar',
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Tu prenda ya está en la selección.',
+              style: TextStyle(fontSize: 14, color: Color(0xFF526174)),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 86,
+                    height: 108,
+                    child: ProductImage(product: product, fit: BoxFit.contain),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${product.sizes.join(' / ')} · ${product.colors.map((c) => c.name).join(' / ')}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF526174),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$quantity ${quantity == 1 ? 'prenda' : 'prendas'} · ${formatCop(product.price * quantity)}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 32),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Total de tu selección',
+                    style: TextStyle(fontSize: 14),
+                  ),
+                ),
+                Text(
+                  formatCop(AppStore.instance.cartTotal),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            PrimaryButton(
+              text: 'Ver mi selección',
+              onPressed: () => Navigator.pop(sheetContext, true),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('Seguir explorando'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (open == true && context.mounted) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CartPage()),
+    );
+  }
 }

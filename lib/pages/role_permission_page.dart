@@ -96,14 +96,20 @@ class _RolePermissionPageState extends State<RolePermissionPage> {
         content: Text('Permisos del rol guardados correctamente.')));
       Navigator.pop(context, true);
     } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Supabase no guardó los permisos: ${error.message}. '
-          'En prubasmoda verifica que instalaste el SQL completo.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Supabase no guardó los permisos: ${error.message}. '
+            'En prubasmoda verifica que instalaste el SQL completo.')));
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('No fue posible guardar: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('No fue posible guardar: $error')));
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -114,10 +120,12 @@ class _RolePermissionPageState extends State<RolePermissionPage> {
       body: FutureBuilder<void>(
         future: _loadFuture,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(
-            child: Padding(padding: const EdgeInsets.all(20),
-              child: Text('No se pudieron cargar los permisos: '
-                '${snapshot.error}')));
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(padding: const EdgeInsets.all(20),
+                child: Text('No se pudieron cargar los permisos: '
+                  '${snapshot.error}')));
+          }
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }

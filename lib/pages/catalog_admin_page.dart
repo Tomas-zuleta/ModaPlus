@@ -53,8 +53,10 @@ class CatalogAdminPage extends StatelessWidget {
     }
     void openDomain(String table) {
       final item = find(table);
-      if (item != null) _open(context, item.title,
-        AdminDomainPage(definition: item));
+      if (item != null) {
+        _open(context, item.title,
+          AdminDomainPage(definition: item));
+      }
     }
 
     return ListView(
@@ -235,10 +237,14 @@ class _CatalogReferencePageState extends State<CatalogReferencePage> {
       if (!mounted) return;
       setState(_reload);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo guardar: $e')));
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
   Future<void> _delete(Map<String, dynamic> row) async {
@@ -258,10 +264,14 @@ class _CatalogReferencePageState extends State<CatalogReferencePage> {
       await CatalogAdminService.instance.delete(widget.module, (row[_key] as num).toInt());
       if (mounted) setState(_reload);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo eliminar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo eliminar: $e')));
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
   @override

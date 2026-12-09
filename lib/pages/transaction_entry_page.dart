@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../services/administrative_transactions.dart';
+import '../services/receipt_service.dart';
 
 /// Formularios de operaciones comerciales. Los RPC del servidor son la
 /// autoridad final sobre existencias, precios, permisos y estados.
@@ -15,24 +17,32 @@ class _Line {
   int? variant;
   final quantity = TextEditingController(text: '1');
   final price = TextEditingController();
-  void dispose() { quantity.dispose(); price.dispose(); }
+  void dispose() {
+    quantity.dispose();
+    price.dispose();
+  }
 }
 
 class _TransactionEntryPageState extends State<TransactionEntryPage> {
   final _form = GlobalKey<FormState>();
   final _lines = <_Line>[_Line()];
-  final _date = TextEditingController(text: DateTime.now().toIso8601String().substring(0, 10));
+  final _date = TextEditingController(
+    text: DateTime.now().toIso8601String().substring(0, 10),
+  );
   final _invoice = TextEditingController();
   final _discount = TextEditingController(text: '0');
   final _initial = TextEditingController();
   final _reason = TextEditingController();
   final _description = TextEditingController();
+  final _transfer = TextEditingController();
+  final Map<int, num> _balances = {};
   int? _party;
   int? _sale;
   String _payment = 'EFECTIVO';
   String _returnType = 'DINERO';
   bool _busy = false;
   bool _confirmed = false;
+  ReceiptFile? _receipt;
   late final Future<void> _load;
   List<Map<String, dynamic>> _parties = [], _variants = [], _sales = [];
 
@@ -257,7 +267,11 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
   }
 
   @override
-  void initState() { super.initState(); _load = _loadOptions(); }
+  void initState() {
+    super.initState();
+    _load = _loadOptions();
+  }
+
   Future<void> _loadOptions() async {
     final db = Supabase.instance.client;
     final parties = await db.from(_partyTable).select('*').limit(300);
@@ -266,121 +280,260 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
         'productos(nombre_producto),tallas(nombre_talla),colores(nombre_color)')
       .eq('estado', 'ACTIVO').limit(500);
     final sales = _return
-      ? await db.from('ventas').select('id_venta,id_cliente,estado').limit(300)
-      : <Map<String, dynamic>>[];
+        ? await db
+              .from('ventas')
+              .select('id_venta,id_cliente,estado')
+              .limit(300)
+        : <Map<String, dynamic>>[];
     _parties = parties.map((e) => Map<String, dynamic>.from(e)).toList();
     _variants = variants.map((e) => Map<String, dynamic>.from(e)).toList();
     _sales = sales.map((e) => Map<String, dynamic>.from(e)).toList();
+    if (widget.module == 'ventas' && _parties.isNotEmpty) {
+      final balances = await db.rpc(
+        'saldos_clientes',
+        params: {'p_clientes': _parties.map((p) => p['id_cliente']).toList()},
+      );
+      for (final row in balances as List) {
+        _balances[(row['id_cliente'] as num).toInt()] =
+            num.tryParse('${row['saldo']}') ?? 0;
+      }
+    }
   }
+
   @override
   void dispose() {
-    _date.dispose(); _invoice.dispose(); _discount.dispose();
-    _initial.dispose(); _reason.dispose(); _description.dispose();
-    for (final line in _lines) { line.dispose(); }
+    _date.dispose();
+    _invoice.dispose();
+    _discount.dispose();
+    _initial.dispose();
+    _reason.dispose();
+    _description.dispose();
+    _transfer.dispose();
+    for (final line in _lines) {
+      line.dispose();
+    }
     super.dispose();
   }
+
   String? _positive(String? value) {
     final number = num.tryParse((value ?? '').replaceAll(',', '.'));
-    return number == null || number <= 0 ? 'Introduce un valor mayor a cero' : null;
+    return number == null || number <= 0
+        ? 'Introduce un valor mayor a cero'
+        : null;
   }
+
   String? _nonNegative(String? value) {
     final number = num.tryParse((value ?? '').replaceAll(',', '.'));
-    return number == null || number < 0 ? 'Introduce un valor válido' : null;
+    return number == null || number < 0
+        ? 'Introduce un valor no negativo'
+        : null;
   }
+
+  double get _total => _lines.fold<double>(
+    0,
+    (sum, line) =>
+        sum +
+        (double.tryParse(line.quantity.text) ?? 0) *
+            (double.tryParse(line.price.text) ?? 0),
+  );
+  num get _credit =>
+      widget.module == 'ventas' ? (_balances[_party] ?? 0).clamp(0, _total) : 0;
+  num get _remaining => _total - _credit;
   double _number(String value) => double.parse(value.replaceAll(',', '.'));
   DateTime _twoMonths(DateTime start) {
     final monthIndex = start.month + 2;
     final firstOfNext = DateTime(start.year, monthIndex + 1, 1);
     final lastOfMonth = firstOfNext.subtract(const Duration(days: 1)).day;
-    return DateTime(start.year, monthIndex,
-      start.day > lastOfMonth ? lastOfMonth : start.day);
+    return DateTime(
+      start.year,
+      monthIndex,
+      start.day > lastOfMonth ? lastOfMonth : start.day,
+    );
   }
+
   Future<void> _save() async {
     if (_busy || !_confirmed || !_form.currentState!.validate()) return;
-    if ((_return ? _sale : _party) == null || _lines.any((e) => e.variant == null)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Selecciona el cliente/proveedor o venta y todas las variantes.')));
+    if ((_payment == 'TRANSFERENCIA' || _payment == 'MIXTO') &&
+        (_layaway || _remaining > 0) &&
+        _receipt == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Adjunta el comprobante de transferencia.'),
+        ),
+      );
+      return;
+    }
+    if ((_return ? _sale : _party) == null ||
+        _lines.any((e) => e.variant == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Selecciona el cliente/proveedor o venta y todas las variantes.',
+          ),
+        ),
+      );
       return;
     }
     final ids = _lines.map((e) => e.variant).toList();
     if (ids.toSet().length != ids.length) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Agrupa las variantes repetidas en una sola línea.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Agrupa las variantes repetidas en una sola línea.'),
+        ),
+      );
       return;
     }
     final now = _date.text;
-    final total = _return ? 0.0 : _lines.fold<double>(0, (sum, line) =>
-      sum + _number(line.quantity.text) * _number(line.price.text));
+    if (_payment == 'MIXTO' &&
+        (_number(_transfer.text) >= _remaining ||
+            _number(_transfer.text) <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'La transferencia debe ser menor al valor pendiente; el resto se cobra en efectivo.',
+          ),
+        ),
+      );
+      return;
+    }
+    final total = _return
+        ? 0.0
+        : _lines.fold<double>(
+            0,
+            (sum, line) =>
+                sum + _number(line.quantity.text) * _number(line.price.text),
+          );
     final details = _lines.map((line) {
       final quantity = int.parse(line.quantity.text);
       final price = _return ? 0.0 : _number(line.price.text);
-      if (_purchase) return <String, dynamic>{
-        'id_compra': 0, 'id_variante': line.variant!,
-        'cantidad': quantity, 'costo_unitario': price,
-      };
-      if (_return) return <String, dynamic>{
-        'id_variante': line.variant!, 'cantidad': quantity,
-        'motivo': _reason.text.trim(), 'descripcion': _description.text.trim(),
-      };
-      if (_layaway) return <String, dynamic>{
-        'id_plan_separe': 0, 'id_variante': line.variant!,
-        'cantidad': quantity, 'precio_unitario': price,
-      };
+      if (_purchase) {
+        return <String, dynamic>{
+          'id_compra': 0,
+          'id_variante': line.variant!,
+          'cantidad': quantity,
+          'costo_unitario': price,
+        };
+      }
+      if (_return) {
+        return <String, dynamic>{
+          'id_variante': line.variant!,
+          'cantidad': quantity,
+          'motivo': _reason.text.trim(),
+          'descripcion': _description.text.trim(),
+        };
+      }
+      if (_layaway) {
+        return <String, dynamic>{
+          'id_plan_separe': 0,
+          'id_variante': line.variant!,
+          'cantidad': quantity,
+          'precio_unitario': price,
+        };
+      }
       return <String, dynamic>{
-        'id_variante': line.variant!, 'cantidad': quantity,
-        'precio_unitario': price, 'subtotal': quantity * price,
+        'id_variante': line.variant!,
+        'cantidad': quantity,
+        'precio_unitario': price,
+        'subtotal': quantity * price,
       };
     }).toList();
     final discount = _number(_discount.text);
     if (!_purchase && !_layaway && !_return && discount > total) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('El descuento supera el subtotal.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El descuento supera el subtotal.')),
+      );
       return;
     }
-    if (_layaway && _number(_initial.text) < _lines.fold<double>(
-      0, (sum, line) => sum + 20000 * int.parse(line.quantity.text))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('La cuota inicial mínima es \$20.000 por prenda.')));
+    if (_layaway &&
+        _number(_initial.text) <
+            _lines.fold<double>(
+              0,
+              (sum, line) => sum + 20000 * int.parse(line.quantity.text),
+            )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('La cuota inicial mínima es \$20.000 por prenda.'),
+        ),
+      );
       return;
     }
     setState(() => _busy = true);
     try {
       final service = AdministrativeTransactions.instance;
-      final id = switch (widget.module) {
+      Future<int> persist(String? receiptPath) async => switch (widget.module) {
         'compras' => await service.savePurchase({
-          'id_compra': 0, 'id_proveedor': _party, 'fecha_compra': now,
-          'fecha_registro': now, 'factura': _invoice.text.trim(),
-          'tipo_pago': 'CONTADO', 'estado': 'ACTIVA',
+          'id_compra': 0,
+          'id_proveedor': _party,
+          'fecha_compra': now,
+          'fecha_registro': now,
+          'factura': _invoice.text.trim(),
+          'tipo_pago': 'CONTADO',
+          'estado': 'ACTIVA',
         }, details),
         'ventas' => await service.saveSale({
-          'id_venta': 0, 'id_cliente': _party, 'fecha_venta': now,
-          'metodo_pago': _payment, 'subtotal': total, 'descuento': discount,
-          'total_venta': total - discount, 'saldo_aplicado': 0,
-          'estado': 'APROBADA', 'origen': 'ADMIN',
-          'comprobante_url': null, 'comprobante_nombre': null,
+          'id_venta': 0,
+          'id_cliente': _party,
+          'fecha_venta': now,
+          'metodo_pago': _payment,
+          'subtotal': total,
+          'descuento': discount,
+          'total_venta': total - discount,
+          'saldo_aplicado': _credit,
+          'pago_transferencia': _payment == 'MIXTO'
+              ? _number(_transfer.text)
+              : null,
+          'pago_efectivo': _payment == 'MIXTO'
+              ? _remaining - _number(_transfer.text)
+              : null,
+          'estado': 'APROBADA',
+          'origen': 'ADMIN',
+          'comprobante_url': receiptPath,
+          'comprobante_nombre': _receipt?.name,
         }, details),
         'separe' => await service.saveLayaway({
-          'id_plan_separe': 0, 'id_cliente': _party, 'fecha_inicio': now,
-          'fecha_vencimiento': _twoMonths(DateTime.parse(now)).toIso8601String().substring(0, 10),
-          'estado': 'ACTIVO', 'abono_inicial': _number(_initial.text),
+          'id_plan_separe': 0,
+          'id_cliente': _party,
+          'fecha_inicio': now,
+          'fecha_vencimiento': _twoMonths(DateTime.parse(now))
+              .toIso8601String()
+              .substring(0, 10),
+          'estado': 'ACTIVO',
+          'abono_inicial': _number(_initial.text),
           'metodo_abono_inicial': _payment,
-          'comprobante_inicial': null, 'comprobante_inicial_nombre': null,
+          'comprobante_inicial': receiptPath,
+          'comprobante_inicial_nombre': _receipt?.name,
         }, details),
         'devoluciones' => await service.saveReturn({
-          'id_devolucion': 0, 'id_venta': _sale,
-          'fecha_devolucion': now, 'motivo': _reason.text.trim().toUpperCase(),
-          'descripcion': _description.text.trim(), 'tipo_respuesta': _returnType,
-          'estado': 'ACTIVA', 'fecha_estado': now, 'cambio': null,
+          'id_devolucion': 0,
+          'id_venta': _sale,
+          'fecha_devolucion': now,
+          'motivo': _reason.text.trim().toUpperCase(),
+          'descripcion': _description.text.trim(),
+          'tipo_respuesta': _returnType,
+          'estado': 'ACTIVA',
+          'fecha_estado': now,
+          'cambio': null,
         }, details),
         _ => throw StateError('Módulo no soportado'),
       };
+      final id =
+          _receipt != null &&
+              (_payment == 'TRANSFERENCIA' || _payment == 'MIXTO')
+          ? await ReceiptService.instance.submitAdministrativeReceipt(
+              _receipt!,
+              persist,
+            )
+          : await persist(null);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Operación #$id registrada por Supabase')));
+        SnackBar(content: Text('Operación #$id registrada por Supabase')),
+      );
       Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo registrar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('No se pudo registrar: $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -390,8 +543,10 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_title)),
     body: FutureBuilder<void>(future: _load, builder: (context, snapshot) {
-      if (snapshot.hasError) return const Center(child: Text(
-        'No se pudieron cargar los datos. Revisa permisos y conexión.'));
+      if (snapshot.hasError) {
+        return const Center(child: Text(
+          'No se pudieron cargar los datos. Revisa permisos y conexión.'));
+      }
       if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }
@@ -427,7 +582,7 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
             decoration: const InputDecoration(labelText: 'Factura del proveedor'),
             validator: (v) => (v ?? '').trim().isEmpty ? 'Obligatoria' : null),
           if (!_purchase && !_return) DropdownButtonFormField<String>(
-            value: _payment,
+            initialValue: _payment,
             decoration: const InputDecoration(labelText: 'Método de pago'),
             items: const ['EFECTIVO', 'TRANSFERENCIA', 'QR'].map((v) =>
               DropdownMenuItem(value: v, child: Text(v))).toList(),
@@ -438,7 +593,7 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
               validator: (v) => (v ?? '').trim().isEmpty ? 'Obligatorio' : null),
             TextFormField(controller: _description,
               decoration: const InputDecoration(labelText: 'Descripción')),
-            DropdownButtonFormField<String>(value: _returnType,
+            DropdownButtonFormField<String>(initialValue: _returnType,
               decoration: const InputDecoration(labelText: 'Respuesta (devolución de dinero)'),
               items: const ['DINERO'].map((v) =>
                 DropdownMenuItem(value: v, child: Text(v))).toList(),

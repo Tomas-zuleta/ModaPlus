@@ -120,8 +120,10 @@ class _PlanSepareViewState extends State<PlanSepareView> {
         const SnackBar(content: Text('Plan anulado por Supabase.')));
       setState(_refresh);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo anular: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo anular: $e')));
+      }
     }
   }
 

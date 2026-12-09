@@ -6,10 +6,10 @@ import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/sans_scope.dart';
-import 'dashboard_view.dart';
-import 'catalog_admin_page.dart';
+import 'mobile_dashboard_page.dart';
+import 'mobile_catalog_admin_page.dart';
 import 'orders_view.dart';
-import 'plan_separe_view.dart';
+import 'mobile_layaways_page.dart';
 import 'profile_view.dart';
 
 class AdminShell extends StatefulWidget {
@@ -26,20 +26,20 @@ class _AdminShellState extends State<AdminShell> {
     NavItemData(Icons.bar_chart_outlined, Icons.bar_chart, 'INICIO'),
     NavItemData(Icons.bookmark_border, Icons.bookmark, 'SEPARES'),
     NavItemData(Icons.receipt_long_outlined, Icons.receipt_long, 'PEDIDOS'),
-    NavItemData(Icons.local_shipping_outlined, Icons.local_shipping, 'GESTIÓN'),
-    NavItemData(Icons.person_outline, Icons.person, 'MI CUENTA'),
+    NavItemData(Icons.grid_view_outlined, Icons.grid_view, 'CATÁLOGO'),
+    NavItemData(Icons.person_outline, Icons.person, 'PERFIL'),
   ];
 
   Widget _page(int i) {
     switch (i) {
       case 0:
-        return const DashboardView();
+        return const MobileDashboardPage();
       case 1:
-        return const PlanSepareView();
+        return const MobileLayawaysPage();
       case 2:
         return const OrdersView();
       case 3:
-        return const CatalogAdminPage();
+        return const MobileCatalogAdminPage();
       default:
         return const ProfileView();
     }

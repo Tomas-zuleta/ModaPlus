@@ -10,7 +10,7 @@ class SansScope extends StatelessWidget {
     return Theme(
       data: base.copyWith(
         textTheme: base.textTheme.apply(
-          fontFamily: 'Inter',
+          fontFamily: 'WorkSans',
           fontFamilyFallback: const ['Roboto', 'Arial', 'Helvetica', 'sans-serif'],
         ),
       ),

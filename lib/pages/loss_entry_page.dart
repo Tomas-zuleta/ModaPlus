@@ -54,8 +54,10 @@ class _LossEntryPageState extends State<LossEntryPage> {
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo registrar la pérdida: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo registrar la pérdida: $error')));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -65,13 +67,17 @@ class _LossEntryPageState extends State<LossEntryPage> {
     appBar: AppBar(title: const Text('REGISTRAR PÉRDIDA')),
     body: FutureBuilder<List<Map<String, dynamic>>>(future: _variants,
       builder: (context, snapshot) {
-        if (snapshot.hasError) return const Center(child: Text(
-          'No se pudieron consultar variantes. Comprueba los permisos.'));
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) {
+          return const Center(child: Text(
+            'No se pudieron consultar variantes. Comprueba los permisos.'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         return Form(key: _form, child: ListView(
           padding: const EdgeInsets.all(20), children: [
             DropdownButtonFormField<int>(
-              value: _variant, isExpanded: true,
+              initialValue: _variant, isExpanded: true,
               decoration: const InputDecoration(labelText: 'Variante'),
               items: snapshot.data!.map((v) => DropdownMenuItem<int>(
                 value: (v['id_variante'] as num).toInt(),

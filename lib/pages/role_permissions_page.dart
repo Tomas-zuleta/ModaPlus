@@ -127,15 +127,21 @@ class _RolePermissionsPageState extends State<RolePermissionsPage> {
         content: Text('Permisos guardados correctamente.')));
       return true;
     } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Supabase no guardó los permisos: ${error.message}')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Supabase no guardó los permisos: ${error.message}')));
+      }
       return false;
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('No se pudo guardar: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('No se pudo guardar: $error')));
+      }
       return false;
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -143,15 +149,17 @@ class _RolePermissionsPageState extends State<RolePermissionsPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Permisos del rol')),
     body: FutureBuilder<void>(future: _loading, builder: (context, snapshot) {
-      if (snapshot.hasError) return Center(child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (snapshot.hasError) {
+        return Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('No fue posible cargar los permisos.'),
           Text('${snapshot.error}', textAlign: TextAlign.center),
           TextButton(onPressed: () => setState(() => _loading = _load()),
             child: const Text('Reintentar')),
         ]),
       ));
+      }
       if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }

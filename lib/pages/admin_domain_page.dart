@@ -200,11 +200,15 @@ class _AdminDomainPageState extends State<AdminDomainPage> {
         : null,
       body: FutureBuilder<List<Map<String, dynamic>>>(future: _future,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('No fue posible consultar ${def.title}. '
-              'Comprueba permisos, conexión y políticas RLS.')));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) {
+            return Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('No fue posible consultar ${def.title}. '
+                'Comprueba permisos, conexión y políticas RLS.')));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final rows = snapshot.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(def.description, style: Theme.of(context).textTheme.titleMedium),

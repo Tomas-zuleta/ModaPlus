@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/paginated_records.dart';
+
 import '../services/supabase_data_service.dart';
+import '../utils/format.dart';
 import 'sale_review_page.dart';
-import 'transaction_entry_page.dart';
-import '../services/admin_permissions.dart';
+import '../widgets/app_refresh.dart';
+import '../widgets/order_pickup_notice.dart';
+import '../widgets/admin_create_button.dart';
 
 class OrdersView extends StatefulWidget {
   final bool onlyMine;
-  const OrdersView({super.key, this.onlyMine = false});
+  final Future<List<Map<String, dynamic>>>? orders;
+  final Future<List<Map<String, dynamic>>> Function()? loadOrders;
+  const OrdersView({
+    super.key,
+    this.onlyMine = false,
+    this.orders,
+    this.loadOrders,
+  });
   @override
   State<OrdersView> createState() => _OrdersViewState();
 }
@@ -15,101 +27,237 @@ class _OrdersViewState extends State<OrdersView> {
   late Future<List<Map<String, dynamic>>> _orders;
   String? _status;
   @override
-  void initState() { super.initState(); _reload(); }
-  Future<void> _newSale() async {
-    final saved = await Navigator.push<bool>(context,
-      MaterialPageRoute(builder: (_) => const TransactionEntryPage(module: 'ventas')));
-    if (saved == true && mounted) setState(_reload);
+  void initState() {
+    super.initState();
+    _reload();
   }
+
   void _reload() {
-    _orders = widget.onlyMine
-      ? SupabaseDataService.instance.myOrders()
-      : SupabaseDataService.instance.recentSalesForAdmin();
+    _orders =
+        widget.loadOrders?.call() ??
+        widget.orders ??
+        (widget.onlyMine
+            ? SupabaseDataService.instance.myOrders()
+            : SupabaseDataService.instance.recentSalesForAdmin());
   }
+
+  Future<void> _refreshData() async {
+    setState(_reload);
+    await _orders;
+  }
+
+  String _clientLabel(Map<String, dynamic> order) {
+    final client = order['clientes'] as Map?;
+    final name = [client?['nombres'], client?['apellidos']]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join(' ');
+    return name.isEmpty ? 'Cliente sin nombre registrado' : 'Cliente: $name';
+  }
+
+  String _state(String value) => switch (value) {
+    'PENDIENTE' => 'En revisión',
+    'RECHAZADA' => 'Comprobante rechazado',
+    'APROBADA' => 'Listo para recoger',
+    'COMPLETADA' => 'Completado',
+    'ANULADA' => 'Anulado',
+    _ => value,
+  };
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<Map<String, dynamic>>>(
     future: _orders,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
+      if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
       if (snapshot.hasError) {
-        return Center(child: Padding(padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('No fue posible cargar los pedidos desde Supabase.',
-              textAlign: TextAlign.center),
-            const SizedBox(height: 10),
-            TextButton(onPressed: () => setState(_reload),
-              child: const Text('Reintentar')),
-          ])));
+        return RefreshableState(
+          onRefresh: _refreshData,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 48),
+                const SizedBox(height: 16),
+                const Text('No pudimos cargar los pedidos.'),
+                TextButton(
+                  onPressed: () => setState(_reload),
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        );
       }
       final all = snapshot.data ?? [];
-      final statuses = all.map((o) => (o['estado'] ?? 'Sin estado').toString())
-        .toSet().toList()..sort();
-      final filtered = all.where((o) => _status == null ||
-        (o['estado'] ?? 'Sin estado').toString() == _status).toList();
-      return RefreshIndicator(onRefresh: () async {
-        setState(_reload);
-        await _orders;
-      }, child: ListView(padding: const EdgeInsets.all(20), children: [
-        Row(children: [
-          Expanded(child: Text(widget.onlyMine ? 'Mis compras' : 'Pedidos y ventas',
-            style: Theme.of(context).textTheme.headlineSmall)),
-          IconButton(onPressed: () => setState(_reload),
-            icon: const Icon(Icons.refresh)),
-        ]),
-        if (!widget.onlyMine) ...[
-          const SizedBox(height: 14),
-          FutureBuilder<bool>(
-            future: AdminPermissions.instance.can('ventas', 'create'),
-            builder: (context, allowed) => allowed.data == true
-              ? FilledButton.icon(
-                  onPressed: _newSale,
-                  icon: const Icon(Icons.add_shopping_cart_outlined),
-                  label: const Text('Nueva venta · Elegir cliente y productos'))
-              : const SizedBox.shrink(),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text('${all.length} registros consultados en Supabase',
-          style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 15),
-        SingleChildScrollView(scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            ChoiceChip(label: const Text('Todos'), showCheckmark: false, selected: _status == null,
-              onSelected: (_) => setState(() => _status = null)),
-            const SizedBox(width: 8),
-            for (final status in statuses) ...[
-              ChoiceChip(label: Text(status), showCheckmark: false, selected: _status == status,
-                onSelected: (_) => setState(() => _status = status)),
-              const SizedBox(width: 8),
-            ],
-          ])),
-        const SizedBox(height: 16),
-        if (filtered.isEmpty)
-          const Card(child: Padding(padding: EdgeInsets.all(24),
-            child: Column(children: [
-              Icon(Icons.receipt_long_outlined, size: 48),
-              SizedBox(height: 12),
-              Text('Aún no hay ventas en esta categoría.'),
-              Text('Para comenzar, toca Nueva venta y elige un cliente y sus productos.'),
-            ]))),
-        for (final order in filtered)
-          Card(child: ListTile(
-            onTap: () {
-              final id = (order['id_venta'] as num?)?.toInt();
-              if (id != null) Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SaleReviewPage(saleId: id,
-                  isAdmin: !widget.onlyMine)));
-            },
-            leading: const Icon(Icons.receipt_long_outlined),
-            title: Text('Factura #${order['id_venta']}'),
-            subtitle: Text('${order['fecha_venta'] ?? '-'} · '
-              '${order['estado'] ?? 'Sin estado'}'),
-            trailing: Text('\$ ${order['total_venta'] ?? 0}',
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          )),
-      ]));
+      final states = all.map((o) => '${o['estado']}').toSet().toList()..sort();
+      final filtered = all
+          .where((o) => _status == null || o['estado'] == _status)
+          .toList();
+      return AppRefresh(
+        onRefresh: () async {
+          setState(_reload);
+          await _orders;
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 4),
+            Text(
+              widget.onlyMine ? 'Tus pedidos.' : 'Pedidos de la tienda.',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.onlyMine
+                  ? 'Sigue tus compras y el estado de tus pagos.'
+                  : 'Revisa los pagos y prepara las próximas entregas.',
+            ),
+            const SizedBox(height: 22),
+            if (!widget.onlyMine)
+              AdminCreateButton(
+                module: 'ventas',
+                label: 'Crear venta',
+                onSaved: _refreshData,
+              ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final state in <String?>[null, ...states])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        label: Text(state == null ? 'Todos' : _state(state)),
+                        selected: _status == state,
+                        onSelected: (_) => setState(() => _status = state),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (filtered.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Aún no hay pedidos en esta categoría.'),
+              ),
+            PaginatedRecords<Map<String, dynamic>>(
+              key: ValueKey(_status),
+              items: filtered,
+              itemBuilder: (context, order) => Card(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    final id = (order['id_venta'] as num?)?.toInt();
+                    if (id == null) return;
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SaleReviewPage(
+                          saleId: id,
+                          isAdmin: !widget.onlyMine,
+                        ),
+                      ),
+                    );
+                    if (mounted) setState(_reload);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.shopping_bag_outlined,
+                              size: 22,
+                              color: Color(0xFF286446),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Pedido #${order['id_venta']}',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: Color(0xFF64748B),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(_clientLabel(order)),
+                        const SizedBox(height: 16),
+                        Text(
+                          formatCop(
+                            (num.tryParse('${order['total_venta']}') ?? 0)
+                                .round(),
+                          ),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          DateTime.tryParse('${order['fecha_venta']}') == null
+                              ? ''
+                              : formatDate(
+                                  DateTime.parse('${order['fecha_venta']}'),
+                                ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: order['estado'] == 'RECHAZADA'
+                                ? const Color(0xFFFFF0E8)
+                                : const Color(0xFFEDF3F0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            _state('${order['estado']}'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: order['estado'] == 'RECHAZADA'
+                                  ? const Color(0xFF9A3412)
+                                  : const Color(0xFF286446),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        OrderPickupNotice(status: '${order['estado']}'),
+                        if (order['estado'] == 'RECHAZADA')
+                          const Padding(
+                            padding: EdgeInsets.only(top: 10),
+                            child: Text(
+                              'Abre el pedido para revisar el motivo y subir un nuevo comprobante.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF526174),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     },
   );
 }

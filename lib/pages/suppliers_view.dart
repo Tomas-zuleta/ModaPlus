@@ -124,8 +124,10 @@ class _SuppliersViewState extends State<SuppliersView> {
       await SuppliersService.instance.deactivate((row['id_proveedor'] as num).toInt());
       if (mounted) setState(_reload);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo desactivar. Revisa permisos.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo desactivar. Revisa permisos.')));
+      }
     }
   }
 

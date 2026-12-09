@@ -74,14 +74,16 @@ class _AdminTablesViewState extends State<AdminTablesView> {
         isExpanded: true,
         decoration: const InputDecoration(
           labelText: 'Seleccionar tabla', border: OutlineInputBorder()),
-        value: table?.name,
+        initialValue: table?.name,
         items: [
           for (final t in adminTables)
             DropdownMenuItem(value: t.name, child: Text('${t.label} · ${t.name}',
               overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (name) {
-          if (name == null) return;
+          if (name == null) {
+            return;
+          }
           _choose(adminTables.firstWhere((t) => t.name == name));
         },
       ),
@@ -107,8 +109,10 @@ class _AdminTablesViewState extends State<AdminTablesView> {
                   'permiso de lectura o conexión.')));
             }
             final rows = snapshot.data ?? [];
-            if (rows.isEmpty) return const Padding(
-              padding: EdgeInsets.all(20), child: Text('No hay registros visibles.'));
+            if (rows.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(20), child: Text('No hay registros visibles.'));
+            }
             final columns = rows.expand((row) => row.keys).toSet()
               .where((key) => !_hidden(key)).toList()..sort();
             return Column(children: [

@@ -15,7 +15,7 @@ class SupabaseCheckoutService {
   SupabaseCheckoutService._();
   static final instance = SupabaseCheckoutService._();
   SupabaseClient get _db => Supabase.instance.client;
-  static const enabled = bool.fromEnvironment('ENABLE_REAL_CHECKOUT', defaultValue: false);
+  static const enabled = bool.fromEnvironment('ENABLE_REAL_CHECKOUT', defaultValue: true);
 
   Future<int> submit({
     required List<CartItem> cart,
@@ -44,6 +44,9 @@ class SupabaseCheckoutService {
     }
     // Se revalidan todas las variantes antes de intentar guardar la venta.
     final ids = cart.map((x) => x.variantId!).toSet().toList();
+    if (ids.length != cart.length) {
+      throw const CheckoutException('Unifica las líneas de la misma talla y color antes de continuar.');
+    }
     final variants = await _db.from('variantes_producto')
       .select('id_variante,precio_venta,stock_actual,estado')
       .inFilter('id_variante', ids);
@@ -57,7 +60,7 @@ class SupabaseCheckoutService {
       }
       final price = (variant['precio_venta'] as num?)?.toInt() ?? 0;
       final stock = (variant['stock_actual'] as num?)?.toInt() ?? 0;
-      if (price <= 0 || stock < line.quantity) {
+      if (price <= 0 || price != line.product.price || stock < line.quantity) {
         throw const CheckoutException('Precio o inventario cambió. Actualiza tu carrito.');
       }
       final lineTotal = price * line.quantity;
@@ -73,14 +76,12 @@ class SupabaseCheckoutService {
       await _db.storage.from('comprobantes').uploadBinary(path, receipt,
         fileOptions: FileOptions(contentType: mimeType, upsert: false));
       uploaded = true;
-      final date = DateTime.now();
-      final today = '${date.year.toString().padLeft(4,'0')}-${date.month.toString().padLeft(2,'0')}-${date.day.toString().padLeft(2,'0')}';
       final result = await _db.rpc('guardar_venta', params: {
         'p_venta': {
           'id_venta': 0,
           'id_cliente': account['id_cliente'],
-          'fecha_venta': today,
-          'metodo_pago': 'TRANSFERENCIA / QR',
+          'fecha_venta': DateTime.now().toUtc().toIso8601String(),
+          'metodo_pago': 'TRANSFERENCIA',
           'subtotal': total / 1.19,
           'descuento': 0,
           'total_venta': total,

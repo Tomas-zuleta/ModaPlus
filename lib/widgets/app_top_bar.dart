@@ -1,53 +1,42 @@
 import 'package:flutter/material.dart';
 
-import '../utils/app_colors.dart';
+import 'brand_title.dart';
 
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final int cartCount;
   final VoidCallback? onCartTap;
-
   const AppTopBar({super.key, this.cartCount = 0, this.onCartTap});
-
   @override
-  Size get preferredSize => const Size.fromHeight(61);
-
+  Size get preferredSize => const Size.fromHeight(64);
   @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      toolbarHeight: 60,
-      centerTitle: true,
-      iconTheme: const IconThemeData(color: AppColors.textDark),
-      title: const Text(
-        'MODA PLUS',
-        style: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w300,
-          letterSpacing: 7,
-          color: AppColors.textDark,
-        ),
-      ),
-      actions: onCartTap == null
-          ? null
-          : [
-              IconButton(
-                onPressed: onCartTap,
-                icon: Badge(
-                  isLabelVisible: cartCount > 0,
-                  label: Text('$cartCount'),
-                  backgroundColor: AppColors.primary,
-                  child: const Icon(Icons.shopping_bag_outlined),
+  Widget build(BuildContext context) => AppBar(
+    toolbarHeight: 64,
+    title: const BrandTitle(),
+    titleSpacing: 16,
+    actions: onCartTap == null
+        ? null
+        : [
+            IconButton(
+              tooltip: 'Abrir carrito',
+              onPressed: onCartTap,
+              icon: Badge(
+                isLabelVisible: cartCount > 0,
+                label: Text('$cartCount'),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDF3F0),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.local_mall_outlined,
+                    size: 21,
+                    color: Color(0xFF286446),
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
-            ],
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, thickness: 1, color: AppColors.panelBorder),
-      ),
-    );
-  }
+            ),
+            const SizedBox(width: 12),
+          ],
+  );
 }

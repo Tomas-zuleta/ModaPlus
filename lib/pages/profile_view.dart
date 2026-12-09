@@ -2,17 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/user_role.dart';
-import '../utils/animations.dart';
 import '../utils/app_colors.dart';
-import '../utils/fade_route.dart';
 import '../widgets/auth_text_field.dart';
-import '../widgets/info_row.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/section_card.dart';
-import '../widgets/status_chip.dart';
-import 'auth_page.dart';
+import '../services/auth_session_controller.dart';
 import '../services/supabase_auth_service.dart';
 import 'settings_page.dart';
+import 'client_plans_page.dart';
+import 'orders_view.dart';
+import '../widgets/app_refresh.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -23,13 +21,26 @@ class ProfileView extends StatefulWidget {
 
 class _ProfileViewState extends State<ProfileView> {
   final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   bool _editing = false;
+  bool _saving = false;
+  bool _signingOut = false;
+
+  Future<void> _refreshProfile() async {
+    final account = await SupabaseAuthService.instance.currentAccount();
+    if (!mounted) return;
+    AppStore.instance.updateProfile(
+      name: account.name,
+      phone: account.phone,
+      address: account.address,
+      email: account.email,
+    );
+  }
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
+    _addressCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
   }
@@ -41,176 +52,309 @@ class _ProfileViewState extends State<ProfileView> {
 
   void _startEdit() {
     final s = AppStore.instance.session;
-    _nameCtrl.text = s?.name ?? '';
+    _addressCtrl.text = s?.address ?? '';
     _phoneCtrl.text = s?.phone ?? '';
     setState(() => _editing = true);
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    AppStore.instance.updateProfile(
-      name: _nameCtrl.text.trim(),
-      phone: _phoneCtrl.text.trim(),
-    );
-    setState(() => _editing = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Perfil actualizado')),
-    );
-  }
-
-  Future<void> _logout() async {
-    await SupabaseAuthService.instance.signOut();
-    if (!mounted) return;
-    AppStore.instance.endSession();
-    Navigator.of(context).pushAndRemoveUntil(
-      fadeRoute(const AuthPage(), duration: const Duration(milliseconds: 500)),
-      (route) => false,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = AppStore.instance;
-
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final s = store.session;
-        if (s == null) return const SizedBox.shrink();
-
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
-              children: [
-                Center(
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.primary,
-                    ),
-                    child: Text(
-                      _initials(s.name),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ).stagger(0),
-                const SizedBox(height: 16),
-                Text(
-                  s.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
-                ).stagger(1),
-                const SizedBox(height: 8),
-                Center(
-                  child: StatusChip(
-                    label: s.role == UserRole.admin ? 'Administrador' : 'Cliente',
-                    color: AppColors.primary,
-                  ),
-                ).stagger(2),
-                const SizedBox(height: 28),
-                SectionCard(
-                  title: 'INFORMACIÓN PERSONAL',
-                  child: _editing
-                      ? Form(
-                          key: _formKey,
-                          child: Column(
-                            children: [
-                              InfoRow(label: 'Correo', value: s.email),
-                              const SizedBox(height: 12),
-                              AuthTextField(
-                                label: 'Nombre completo',
-                                controller: _nameCtrl,
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty)
-                                        ? 'Ingresa tu nombre'
-                                        : null,
-                              ),
-                              const SizedBox(height: 20),
-                              AuthTextField(
-                                label: 'Teléfono',
-                                hint: '3001234567',
-                                controller: _phoneCtrl,
-                                keyboardType: TextInputType.phone,
-                                textInputAction: TextInputAction.done,
-                                validator: (v) {
-                                  final t = (v ?? '').trim();
-                                  if (t.isEmpty) return null;
-                                  return RegExp(r'^\d{7,10}$').hasMatch(t)
-                                      ? null
-                                      : 'Teléfono no válido';
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            InfoRow(label: 'Nombre', value: s.name),
-                            InfoRow(label: 'Correo', value: s.email),
-                            InfoRow(
-                              label: 'Teléfono',
-                              value: s.phone.isEmpty ? 'No registrado' : s.phone,
-                            ),
-                          ],
-                        ),
-                ).stagger(3),
-                const SizedBox(height: 20),
-                Card(child: ListTile(
-                  leading: const Icon(Icons.settings_outlined, color: AppColors.primary),
-                  title: const Text('Configuración', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Apariencia, animaciones y preferencias'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const SettingsPage())),
-                )).stagger(4),
-                const SizedBox(height: 20),
-                if (_editing) ...[
-                  PrimaryButton(text: 'Guardar cambios', onPressed: _save),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => setState(() => _editing = false),
-                    child: const Text('Cancelar',
-                        style: TextStyle(color: AppColors.slate)),
-                  ),
-                ] else ...[
-                  PrimaryButton(text: 'Editar perfil', onPressed: _startEdit)
-                      .stagger(4),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 52,
-                    child: OutlinedButton(
-                      onPressed: _logout,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textDark,
-                        side: const BorderSide(color: AppColors.textDark),
-                        shape: const RoundedRectangleBorder(),
-                      ),
-                      child: const Text(
-                        'CERRAR SESIÓN',
-                        style: TextStyle(letterSpacing: 2),
-                      ),
-                    ),
-                  ).stagger(5),
-                ],
-              ],
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final account = await SupabaseAuthService.instance.updateProfile(
+        phone: _phoneCtrl.text,
+        address: _addressCtrl.text,
+      );
+      if (!mounted) return;
+      AppStore.instance.updateProfile(
+        name: account.name,
+        phone: account.phone,
+        address: account.address,
+      );
+      setState(() => _editing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Datos de contacto guardados')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is AuthException
+                  ? e.message
+                  : 'No se pudieron guardar los cambios.',
             ),
           ),
         );
-      },
-    );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
+
+  Future<void> _logout() async {
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await AuthSessionController.instance.signOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo cerrar la sesión. Inténtalo de nuevo.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppStore.instance,
+    builder: (context, _) {
+      final s = AppStore.instance.session;
+      if (s == null) return const SizedBox.shrink();
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: AppRefresh(
+            onRefresh: _refreshProfile,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDF3F0),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: const Color(0xFFD2E8DC),
+                        child: Text(
+                          _initials(s.name),
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF286446),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.role == UserRole.admin
+                                  ? 'TU ESPACIO DE TRABAJO'
+                                  : 'TU ESPACIO MODAPLUS',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                letterSpacing: 1,
+                                color: Color(0xFF286446),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              s.name,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              s.role == UserRole.admin
+                                  ? 'Administrador'
+                                  : 'Cliente',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Tus datos',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (!_editing)
+                      TextButton(
+                        onPressed: _startEdit,
+                        child: const Text('Editar contacto'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Nombre',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        Text(
+                          s.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Correo de acceso',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        Text(s.email, style: const TextStyle(fontSize: 15)),
+                        const Divider(height: 32),
+                        if (_editing)
+                          Form(
+                            key: _formKey,
+                            child: Column(
+                              children: [
+                                AuthTextField(
+                                  label: 'Teléfono',
+                                  controller: _phoneCtrl,
+                                  keyboardType: TextInputType.phone,
+                                  validator: (v) =>
+                                      RegExp(r'^\+?[0-9\s]{7,15}$')
+                                          .hasMatch((v ?? '').trim())
+                                      ? null
+                                      : 'Ingresa un teléfono válido',
+                                ),
+                                const SizedBox(height: 18),
+                                AuthTextField(
+                                  label: 'Dirección',
+                                  controller: _addressCtrl,
+                                ),
+                                const SizedBox(height: 22),
+                                PrimaryButton(
+                                  text: 'Guardar cambios',
+                                  isLoading: _saving,
+                                  onPressed: _save,
+                                ),
+                                TextButton(
+                                  onPressed: _saving
+                                      ? null
+                                      : () => setState(() => _editing = false),
+                                  child: const Text('Cancelar'),
+                                ),
+                              ],
+                            ),
+                          )
+                        else ...[
+                          const Text(
+                            'Teléfono',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          Text(s.phone.isEmpty ? 'Sin registrar' : s.phone),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'Dirección',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          Text(s.address.isEmpty ? 'Sin registrar' : s.address),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (s.role == UserRole.client) ...[
+                  Card(
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.all(16),
+                      leading: const Icon(
+                        Icons.shopping_bag_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('Mis pedidos'),
+                      subtitle: const Text('Compras y comprobantes'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(title: const Text('Mis pedidos')),
+                            body: const OrdersView(onlyMine: true),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Card(
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.all(16),
+                      leading: const Icon(
+                        Icons.bookmark_outline,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('Mis reservas'),
+                      subtitle: const Text('Plan Separe y abonos'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ClientPlansPage(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                Card(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(16),
+                    leading: const Icon(
+                      Icons.tune_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Configuración'),
+                    subtitle: const Text('Preferencias e información'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsPage()),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _signingOut ? null : _logout,
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: Text(
+                    _signingOut ? 'Cerrando sesión…' : 'Cerrar sesión',
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

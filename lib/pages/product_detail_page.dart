@@ -27,10 +27,26 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   ProductColor? _color;
   int _qty = 1;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.product.sizes.length == 1) {
+      _size = widget.product.sizes.single;
+    }
+    if (widget.product.colors.length == 1) {
+      _color = widget.product.colors.single;
+    }
+  }
+
   void _add() {
     if (widget.product.variantId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Solo puedes comprar variantes verificadas en Supabase.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Esta prenda no está disponible para comprar en este momento.',
+          ),
+        ),
+      );
       return;
     }
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
@@ -56,11 +72,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _label(String text) {
     return Text(
-      text,
+      text.isEmpty ? text : text[0] + text.substring(1).toLowerCase(),
       style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        letterSpacing: 1.5,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: AppColors.mutedLabel,
       ),
     );
@@ -73,7 +88,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return SansScope(
       child: Scaffold(
         backgroundColor: AppColors.dashboardBg,
-        appBar: const DetailAppBar(title: 'PRODUCTO'),
+        appBar: const DetailAppBar(title: 'Detalle de la prenda'),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -125,7 +140,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               children: [
                 Hero(
                   tag: 'product-${p.id}',
-                  child: ProductImage(product: p, height: 320, iconSize: 110),
+                  child: ProductImage(
+                    product: p,
+                    height: 360,
+                    iconSize: 110,
+                    fit: BoxFit.contain,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(24),
@@ -136,7 +156,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           StatusChip(
-                              label: p.category, color: AppColors.primary),
+                            label: p.category,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             p.name,
@@ -148,7 +170,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'SKU: ${p.sku}',
+                            'Referencia: ${p.sku}',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -200,9 +222,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _label(_color == null
-                              ? 'COLOR'
-                              : 'COLOR · ${_color!.name.toUpperCase()}'),
+                          _label(
+                            _color == null
+                                ? 'COLOR'
+                                : 'COLOR · ${_color!.name.toUpperCase()}',
+                          ),
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 12,
@@ -236,7 +260,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               Text(
                                 '${p.stock} disponibles',
                                 style: const TextStyle(
-                                    fontSize: 13, color: AppColors.slate),
+                                  fontSize: 13,
+                                  color: AppColors.slate,
+                                ),
                               ),
                             ],
                           ),

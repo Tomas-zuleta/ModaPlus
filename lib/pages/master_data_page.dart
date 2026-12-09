@@ -110,10 +110,14 @@ class _MasterDataPageState extends State<MasterDataPage> {
         .update({'estado': next}).eq(d.key, row[d.key]).select(d.key).single();
       if (mounted) setState(_refresh);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cambiar el estado: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo cambiar el estado: $e')));
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -145,11 +149,15 @@ class _MasterDataPageState extends State<MasterDataPage> {
         .delete().eq(d.key, row[d.key]).select(d.key).single();
       if (mounted) setState(_refresh);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo eliminar. '
-          'Puede estar vinculado a una compra o venta. Detalle: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo eliminar. '
+            'Puede estar vinculado a una compra o venta. Detalle: $e')));
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -316,10 +324,14 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Supabase no pudo guardar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Supabase no pudo guardar: $e')));
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 

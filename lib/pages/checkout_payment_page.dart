@@ -92,7 +92,7 @@ class _CheckoutPaymentPageState extends State<CheckoutPaymentPage> {
       cart.cart.every((item) => item.variantId != null);
     final theme = Theme.of(context);
     final qr = Uri.tryParse(_qr);
-    final qrReady = qr != null && qr.scheme == 'https' && qr.host.isNotEmpty;
+    final remoteQr = qr != null && qr.scheme == 'https' && qr.host.isNotEmpty;
     if (_createdOrderId != null) {
       return Scaffold(appBar: AppBar(title: const Text('PEDIDO RECIBIDO')),
         body: Center(child: Padding(padding: const EdgeInsets.all(28),
@@ -128,23 +128,22 @@ class _CheckoutPaymentPageState extends State<CheckoutPaymentPage> {
             Text('${cart.cartCount} prendas seleccionadas'),
           ]))),
         const SizedBox(height: 20),
-        if (qrReady) ...[
+        ...[
           Center(child: ClipRRect(borderRadius: BorderRadius.circular(12),
-            child: Image.network(_qr, width: 240, height: 240, fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Text('No se pudo cargar el QR')))),
+            child: remoteQr
+              ? Image.network(_qr, width: 240, height: 240, fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Text('No se pudo cargar el QR'))
+              : Image.asset('assets/images/qr-pago.png', width: 240, height: 240, fit: BoxFit.contain))),
           const SizedBox(height: 8),
           const Text('Escanea el QR desde tu aplicación bancaria.',
             textAlign: TextAlign.center),
-        ] else
-          const Card(child: Padding(padding: EdgeInsets.all(18),
-            child: Text('El QR oficial de ModaPlus todavía no está configurado '
-              'en la aplicación. No realices transferencias hasta confirmarlo.'))),
+        ],
         if (!verifiedVariants) const Card(child: Padding(
           padding: EdgeInsets.all(16),
           child: Text('Tu carrito contiene productos de demostración. '
             'Elige variantes reales desde el catálogo conectado a Supabase.'))),
         const SizedBox(height: 20),
-        OutlinedButton.icon(onPressed: _selectReceipt,
+        OutlinedButton.icon(onPressed: _sending ? null : _selectReceipt,
           icon: const Icon(Icons.upload_file_outlined),
           label: Text(_receipt == null ? 'ADJUNTAR COMPROBANTE' : 'CAMBIAR COMPROBANTE')),
         const SizedBox(height: 6),
@@ -164,11 +163,11 @@ class _CheckoutPaymentPageState extends State<CheckoutPaymentPage> {
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: _accepted,
           title: const Text('Confirmo que el comprobante corresponde '
             'a mi transferencia y acepto los términos de compra.'),
-          onChanged: (value) => setState(() => _accepted = value ?? false)),
+          onChanged: _sending ? null : (value) => setState(() => _accepted = value ?? false)),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: !_sending && SupabaseCheckoutService.enabled &&
-            verifiedVariants && _accepted && _receipt != null && qrReady
+            verifiedVariants && _accepted && _receipt != null
             ? _submit : null,
           icon: const Icon(Icons.lock_outline),
           label: Text(_sending ? 'ENVIANDO...' : 'ENVIAR PEDIDO Y COMPROBANTE'),
